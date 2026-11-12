@@ -1,0 +1,17 @@
+.worktrees/
+.playwright-cli/
+.DS_Store
+ords_config/databases/
+ords_config/global/
+ords_config/logs/
+/ords-snapshot/ords-26.4.0-SNAPSHOT-7.zip
+/ords-snapshot/dist/
+
+# Local credentials and delivery artifacts
+.env
+.env.*
+!.env.example
+public/
+output/
+/iam.json
+__pycache__/
