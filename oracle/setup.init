@@ -1,0 +1,26 @@
+WHENEVER SQLERROR EXIT SQL.SQLCODE
+SET ECHO OFF VERIFY OFF FEEDBACK OFF HEADING OFF
+DECLARE
+  v VARCHAR2(100);
+BEGIN
+  SELECT value INTO v FROM v$parameter WHERE name='compatible';
+  IF TO_NUMBER(REGEXP_SUBSTR(v,'[0-9]+',1,1))<23 OR
+     (TO_NUMBER(REGEXP_SUBSTR(v,'[0-9]+',1,1))=23 AND
+      TO_NUMBER(REGEXP_SUBSTR(v,'[0-9]+',1,2))<9) THEN
+    RAISE_APPLICATION_ERROR(-20001,'COMPATIBLE must be at least23.9');
+  END IF;
+END;
+/
+ALTER SESSION SET CONTAINER=FREEPDB1;
+DECLARE
+  v VARCHAR2(100);
+BEGIN
+  SELECT value INTO v FROM v$parameter WHERE name='max_string_size';
+  IF v<>'EXTENDED' THEN RAISE_APPLICATION_ERROR(-20002,'Extended strings missing'); END IF;
+  SELECT status INTO v FROM v$encryption_wallet;
+  IF v<>'OPEN' THEN RAISE_APPLICATION_ERROR(-20003,'PDB TDE wallet not open'); END IF;
+  SELECT masterkey_activated INTO v FROM v$database_key_info;
+  IF v<>'YES' THEN RAISE_APPLICATION_ERROR(-20004,'PDB master key not activated'); END IF;
+END;
+/
+EXIT SUCCESS
