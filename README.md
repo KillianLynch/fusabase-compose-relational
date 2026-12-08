@@ -1,156 +1,155 @@
-# Brown Button: DDS and Supabase APIs
+# Oracle Backend with Supabase APIs
 
-Run Oracle AI Database Free 23.26.3.0 and ORDS 26.3.1 with Oracle Backend with
-Supabase APIs and Deep Data Security (DDS). The container images are pinned to
-specific digests in `compose.yml`.
+Use this Podman Compose setup to try Oracle Backend with Supabase APIs locally.
+It runs Oracle AI Database Free 23.26.3.0 and Oracle REST Data Services (ORDS)
+26.3.1. On first startup, it installs the backend, configures Deep Data Security
+(DDS) to enforce data access in the database, and enables a demo schema for your
+first relational project.
 
-Copy `.env.example` to `.env` and add your IAM values. Compose supplies fixed
-local demo password defaults. Then run `podman compose up -d`. Startup installs
-the backend, enables DDS, and prepares the `TESTUSER` demo schema.
+Use this setup for local development and evaluation. It uses fixed demo
+passwords and publishes its ports only on `127.0.0.1`.
 
-## Prerequisites
+## Before you begin
 
-- Podman with a running machine and Compose support.
-- Enough memory and disk space for Oracle Database, ORDS, and the Podman VM.
-  The Compose file does not set a memory limit on either service.
-- Ports `1521`, `8080`, and `27017` available, and no other containers named
-  `fusbase-db-relational` or `fusabase-ords-relational`. Stopped containers also
-  reserve their names.
-- Registry access to download the Oracle images and outbound HTTPS connectivity
-  from the containers to your IAM domain.
-- Two active applications in one OCI IAM identity domain: a database resource
-  application and an ORDS confidential client authorized for its database scope.
-  The domain's signing keys must be publicly accessible. This package uses those
-  applications; it does not create them.
+- Install Podman and a Compose provider such as Docker Compose. See
+  [Podman Compose](https://docs.podman.io/en/stable/markdown/podman-compose.1.html).
+- On macOS and Windows, create and start a
+  [Podman machine](https://docs.podman.io/en/stable/markdown/podman-machine.1.html).
+- Make sure you can pull the images from Oracle Container Registry and that your
+  containers can reach your IAM identity domain over HTTPS.
+- Make sure ports `1521`, `8080`, and `27017` are available and that no other
+  containers use the names `fusbase-db-relational` or `fusabase-ords-relational`.
+  Stopped containers also reserve their names.
 
-## Enter your IAM values
+## Prepare your IAM identity domain
 
-For a fresh installation, copy the template and open `.env` in a text editor:
+DDS requires an Oracle Cloud Infrastructure Identity and Access Management
+(OCI IAM) identity domain. In that domain, register and activate a database
+resource application and a confidential client application for ORDS. Authorize
+the ORDS client for the database application's scope and make the domain's
+signing keys publicly available. ORDS uses the client credentials to request a
+database access token. For setup steps, see Oracle's guide to
+[configuring the IAM identity domain](https://docs.oracle.com/en/database/oracle/backend-with-supabase-apis/26.3/supab/installing-and-configuring.html#GUID-E15945E2-2A85-4B5B-8694-823A0DB46076).
+
+## Configure the local stack
+
+Clone or download this repository. From the directory that contains
+[`compose.yml`](compose.yml), copy the environment template for a fresh setup.
 
 ```bash
 cp .env.example .env
 ```
 
-Paste these values between the single quotes. The four empty fields are required.
+Open `.env` and fill in the four empty fields. Change the scope only if your
+database application uses a different one.
 
-| Field | Value to paste |
+| Field | Where to find the value |
 | --- | --- |
-| `IAM_DOMAIN_URL` | Full identity domain URL, including `https://` and the port if needed. |
-| `IAM_ORDS_CLIENT_ID` | OAuth Client ID of the ORDS confidential application. |
-| `IAM_ORDS_CLIENT_SECRET` | OAuth client secret of that ORDS application. |
-| `IAM_DATABASE_APP_ID` | Application ID of the database resource application, which is distinct from its OAuth Client ID. |
-| `IAM_DATABASE_SCOPE` | Fully qualified database scope authorized for the ORDS client. This field is prefilled with `OracleDBDB_ACCESS_SCOPE`; change it if your registration uses a different scope. |
+| `IAM_DOMAIN_URL` | The **Domain URL** on the identity domain's details page, including `https://`. |
+| `IAM_ORDS_CLIENT_ID` | The **Client ID** on the ORDS application's **OAuth configuration** page. |
+| `IAM_ORDS_CLIENT_SECRET` | The **Client secret** on the same page. |
+| `IAM_DATABASE_APP_ID` | The **Application ID** on the database application's **Details** page. This is separate from its OAuth **Client ID**. |
+| `IAM_DATABASE_SCOPE` | The fully qualified database scope authorized for the ORDS client. The template uses `OracleDBDB_ACCESS_SCOPE`. |
 
-Keep the single quotes so characters such as `$` and `#` are treated literally.
-If a value contains a single quote, escape it as `\'`. Keep the file private and
-exclude it from commits. Compose reports a missing input if a required field is
-empty.
+Keep the single quotes around each value so Compose reads characters such as
+`$` and `#` literally. If a value contains a single quote, escape it as `\'`.
+Keep `.env` private and out of version control.
 
 ## Start the stack
 
-From this repository directory, start the services:
+From the repository directory, start the services in the background.
 
 ```bash
 podman compose up -d
 ```
 
-First startup takes several minutes. To follow the ORDS setup logs, run:
-
-```bash
-podman compose logs -f fusabase_ords
-```
-
-After setup finishes, press **Ctrl+C** to stop following the logs. The containers
-keep running. Check their status:
+The first startup can take several minutes. Check the services and wait for
+both `fusabase_db` and `fusabase_ords` to report `healthy`.
 
 ```bash
 podman compose ps -a
 ```
 
-Both services must report `healthy`. Startup verifies DDS identity mapping and
-schema enablement before ORDS becomes healthy.
-
-## Sign in
-
-Open the [ORDS landing page](http://localhost:8080/ords/_/landing) and choose
-**Oracle Backend with Supabase APIs**. Use these demo credentials:
-
-| Sign-in field | Value |
-| --- | --- |
-| Schema/path | `testuser` |
-| Username | `TESTUSER` |
-| Password | `testpwd` |
-
-Create projects and applications through the backend console after signing in.
-
-## Local demo passwords
-
-The Compose file supplies these fixed defaults. Setup does not generate passwords.
-
-| Account or purpose | Password |
-| --- | --- |
-| Database administrator (`ORACLE_PWD`) | `Welcome12345` |
-| ORDS runtime | `Welcome12345` |
-| TDE and TLS wallets | `Welcome12345` |
-| `FUSABASE_DBA` | `baas` |
-| `TESTUSER` | `testpwd` |
-
-This package is for a local demo and uses published passwords and schema-owner
-privileges. A production deployment needs managed credentials and certificates.
-
-## Files and folders
-
-| Path | Purpose |
-| --- | --- |
-| `.env` | Your IAM inputs. Compose reads this file when you start the stack. |
-| `.env.example` | Blank IAM template for restoring an empty `.env`. |
-| `compose.yml` | Images, services, fixed password defaults, ports, volumes, and health checks. |
-| `oracle/` | Database startup and readiness SQL, including TDE setup. |
-| `ords_entrypoint.d/` | Backend installation, TCPS pool configuration, automatic DDS enablement, and demo schema setup. |
-| `scripts/common.sh` | Redacts credential values from bootstrap output. Used during startup. |
-| `scripts/configure-listener.py` | Configures the database TCPS listener during startup. Runs inside the database container. |
-| `scripts/db-health.sh` | Database health check used by Compose. |
-| `scripts/ords-health.sh` | ORDS health check used by Compose. |
-
-Services publish ports only on `127.0.0.1`: `1521` for database administration,
-`8080` for ORDS HTTP, and `27017` for the MongoDB API. The ORDS database pool uses
-TCPS on internal port `2484` with server certificate validation. The local TLS
-certificates expire after 365 days.
-
-## Stop and resume
-
-To remove the containers while retaining their named volumes, run:
+To follow the setup logs while the services start, run the following command.
+Press **Ctrl+C** to exit the log view. The services keep running.
 
 ```bash
-podman compose down
+podman compose logs -f fusabase_db fusabase_ords
 ```
 
-To resume with the same `.env` and volumes, run:
+## Sign in and create a project
+
+1. Open the [ORDS landing page](http://localhost:8080/ords/_/landing) and select
+   **Go** on the **Oracle Backend for Fusabase** tile.
+2. Enter the demo schema path and credentials.
+
+   | Sign-in field | Value |
+   | --- | --- |
+   | Schema path | `testuser` |
+   | Username | `TESTUSER` |
+   | Password | `testpwd` |
+
+3. On the **Oracle Backend with Supabase APIs** card, select **Create project**.
+   Select **Yes, Deep Data Security is enabled**, then **Continue**.
+4. Enter a project name and select **Set up using quickstart**. Keep the default
+   authentication and storage selections, then select **Create Project**.
+
+Open the project from the project list. To register a web app and connect it to
+your project, follow [Adding Oracle Backend with Supabase APIs to Your Apps](https://docs.oracle.com/en/database/oracle/backend-with-supabase-apis/26.3/supab/adding-oracle-backend-supabase-apis-your-apps.html).
+
+## Stop or reset the stack
+
+To remove the containers and retain your database and ORDS configuration, run
+`podman compose down`. To start again with the same data, run
+`podman compose up -d` from the same directory with the same `.env` file.
+
+If you move the installation to another directory, set `COMPOSE_PROJECT_NAME`
+in `.env` to the original project name so Compose reuses the named volumes.
+If a previous installation used custom local passwords, keep those entries in
+`.env` when reusing its volumes. The persisted accounts and wallets still use
+those passwords.
+
+For a fresh start, `podman compose down -v` deletes the database data, ORDS
+configuration, and client trust wallet, including all local projects and data.
+
+## Troubleshoot startup
+
+To find out which service failed and review its startup output, run the
+following commands.
 
 ```bash
-podman compose up -d
-```
-
-When moving an installation to another directory, keep the same Compose project
-name by setting `COMPOSE_PROJECT_NAME` in `.env` so the named volumes are reused.
-
-Three named volumes retain database data, ORDS configuration, and the client trust
-wallet. The command `podman compose down -v` destroys those volumes, including
-your database and application state. Use it only for an intentional fresh reset.
-
-If you reuse volumes from an installation that generated local passwords, retain
-its original `.env`, including the local password entries. Those entries override
-the demo defaults. Removing them does not reset the database or wallet passwords.
-
-## Change IAM values or diagnose failures
-
-To change IAM configuration, edit `.env` and run `podman compose up -d`. Compose
-recreates the affected container, and startup reapplies DDS when the IAM values
-change.
-
-To inspect startup failures, run:
-
-```bash
+podman compose ps -a
 podman compose logs fusabase_db fusabase_ords
-podman compose ps -a
 ```
+
+If Compose reports a missing IAM value, check that `.env` is in the repository
+directory and that all four required fields are filled in. If IAM rejects the
+token request, verify that both applications are active and that the ORDS
+client's credentials and authorized scope match `.env`.
+
+After changing IAM values in `.env`, run `podman compose up -d` to apply the
+changes. The ORDS startup script reapplies DDS with the updated values.
+
+## Local settings
+
+The host ports in [`compose.yml`](compose.yml) are listed here.
+
+| Port | Service |
+| --- | --- |
+| `127.0.0.1:8080` | ORDS HTTP |
+| `127.0.0.1:1521` | Oracle Database (`FREEPDB1`) |
+| `127.0.0.1:27017` | MongoDB API port mapping |
+
+The ORDS database pool connects over TCPS on internal port `2484` and validates
+the database server certificate. The local TLS certificates expire after 365
+days. The Compose file pins the Oracle images by digest.
+
+| Account or purpose | Default password |
+| --- | --- |
+| Database administrator | `Welcome12345` |
+| ORDS runtime | `Welcome12345` |
+| Database encryption and TLS wallets | `Welcome12345` |
+| `FUSABASE_DBA` | `baas` |
+
+The repository includes the [database startup scripts](oracle/), the
+[ORDS startup scripts](ords_entrypoint.d/), and the [health checks and setup helpers](scripts/).
